@@ -323,17 +323,3 @@
     border-style: dashed;
   }
 }
-
-/* The expand button supplies its own lens once its canvas is ready. */
-.mobile-nav-glass:has(> [data-liquid-button-host][data-glass-ready]) {
-  overflow: visible;
-  background: transparent;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.mobile-nav-glass:has(> [data-liquid-button-host][data-glass-ready])::before,
-.mobile-nav-glass:has(> [data-liquid-button-host][data-glass-ready]) > :is(canvas, svg, .mobile-nav-icons) {
-  visibility: hidden;
-}

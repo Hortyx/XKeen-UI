@@ -79,8 +79,6 @@ import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitl
 import type { CodeMirrorRef } from './CodeMirror'
 import { GlassSelection, NavRefraction } from './mobile-nav-glass'
 
-const MobileGlassButtonLayer = lazyLoad(() => import('./MobileGlassButtonLayer'), 'MobileGlassButtonLayer')
-
 const GuiRouting = lazyLoad(() => import('./xray/GuiRouting'), 'GuiRouting')
 const GuiLog = lazyLoad(() => import('./xray/GuiLog'), 'GuiLog')
 const GuiOutbounds = lazyLoad(() => import('./xray/GuiOutbounds'), 'GuiOutbounds')
@@ -1563,7 +1561,6 @@ export function ConfigPanel({
           type="button"
           aria-label="Развернуть навигацию"
           inert={!isNavCollapsed}
-          data-liquid-button-host={liquidGlass && isNavCollapsed ? '' : undefined}
           onClick={() => {
             navCollapseLockedRef.current = true
             setNavCollapsed(false)
@@ -1573,11 +1570,6 @@ export function ConfigPanel({
             isNavCollapsed ? 'opacity-100 delay-100 duration-200' : 'pointer-events-none opacity-0 duration-75'
           )}
         >
-          {isMobile && liquidGlass && isNavCollapsed && (
-            <Suspense fallback={null}>
-              <MobileGlassButtonLayer />
-            </Suspense>
-          )}
           <ActiveNavIcon className="size-5.5" stroke={2.2} />
         </button>
         <Tabs
