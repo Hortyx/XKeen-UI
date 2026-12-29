@@ -77,6 +77,9 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator,
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '../ui/input-group'
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from '../ui/popover'
 import type { CodeMirrorRef } from './CodeMirror'
+import { GlassSelection, NavRefraction } from './mobile-nav-glass'
+
+const MobileGlassButtonLayer = lazyLoad(() => import('./MobileGlassButtonLayer'), 'MobileGlassButtonLayer')
 
 const GuiRouting = lazyLoad(() => import('./xray/GuiRouting'), 'GuiRouting')
 const GuiLog = lazyLoad(() => import('./xray/GuiLog'), 'GuiLog')
@@ -84,7 +87,6 @@ const GuiOutbounds = lazyLoad(() => import('./xray/GuiOutbounds'), 'GuiOutbounds
 const loadConnections = () => import('./mihomo/Connections')
 const ConnectionsPanel = lazyLoad(loadConnections, 'ConnectionsPanel')
 const SelectorsPanel = lazyLoad(() => import('./mihomo/Selectors'), 'SelectorsPanel')
-const GlassLens = lazyLoad(() => import('../ui/liquid-glass/glass-lens'), 'GlassLens')
 import { DnsPanel } from './mihomo/DnsPanel'
 import { getMihomoSectionHeaderLine, getMihomoSections, type MihomoSectionKey } from './mihomo/sectionNavigation'
 import { DISPLAY_EVENT, readSelectorDisplay, SelectorDisplaySettings } from './mihomo/SelectorDisplaySettings'
@@ -726,7 +728,7 @@ export function ConfigPanel({
   const [activePanel, setActivePanel] = useState<PanelTab>('selectors')
   const [mountedPanels, setMountedPanels] = useState<Set<PanelTab>>(() => new Set(['selectors']))
   const panelScrollRefs = useRef<Partial<Record<PanelTab, HTMLDivElement | null>>>({})
-  const [navKeyboardFocus, setNavKeyboardFocus] = useState(false)
+  const [navKeyboardFocus, setNavKeyboardFocus] = useState<boolean>()
   const [navCollapsed, setNavCollapsed] = useState(false)
   const navCollapseLockedRef = useRef(false)
   const scrollPanelToTop = useCallback((panel: PanelTab) => {
@@ -1538,12 +1540,11 @@ export function ConfigPanel({
     0,
     panelNavItems.findIndex((item) => item.value === currentPanel)
   )
-  const navSurface = liquidGlass
-    ? 'border-border/50 bg-card/25 relative max-w-full rounded-full border px-1.75 py-1 shadow-[inset_0_1px_0_rgb(255_255_255/0.95),inset_0_10px_12px_-8px_rgb(255_255_255/0.9),inset_0_-10px_12px_-8px_rgb(0_0_0/0.08),inset_0_0_0_1px_rgb(255_255_255/0.55),0_10px_30px_rgb(0_0_0/0.14),0_2px_6px_rgb(0_0_0/0.06)] backdrop-blur-md backdrop-saturate-150 dark:bg-black/25 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.35),inset_0_-1px_0_rgb(255_255_255/0.08),0_10px_30px_rgb(0_0_0/0.18)]'
-    : 'border-border bg-card relative max-w-full rounded-full border px-1.75 py-1'
+  const navSurface = liquidGlass ? 'mobile-nav-glass' : 'border-border bg-card relative max-w-full rounded-full border px-1.75 py-1'
   const ActiveNavIcon = panelNavItems[activeNavIndex].icon
   const mobilePanelNav = (
     <div
+      data-liquid-glass={liquidGlass ? '' : undefined}
       className={cn(
         "mobile-panel-nav fixed inset-x-5 z-20 flex h-15 items-center select-none [-webkit-touch-callout:none] before:absolute before:-inset-2 before:content-[''] md:hidden",
         compactNav ? 'justify-center' : 'justify-start',
@@ -1557,10 +1558,12 @@ export function ConfigPanel({
           'transition-[width,height] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none'
         )}
       >
+        {isMobile && liquidGlass && <NavRefraction />}
         <button
           type="button"
           aria-label="Развернуть навигацию"
           inert={!isNavCollapsed}
+          data-liquid-button-host={liquidGlass && isNavCollapsed ? '' : undefined}
           onClick={() => {
             navCollapseLockedRef.current = true
             setNavCollapsed(false)
@@ -1570,6 +1573,11 @@ export function ConfigPanel({
             isNavCollapsed ? 'opacity-100 delay-100 duration-200' : 'pointer-events-none opacity-0 duration-75'
           )}
         >
+          {isMobile && liquidGlass && isNavCollapsed && (
+            <Suspense fallback={null}>
+              <MobileGlassButtonLayer />
+            </Suspense>
+          )}
           <ActiveNavIcon className="size-5.5" stroke={2.2} />
         </button>
         <Tabs
@@ -1584,16 +1592,21 @@ export function ConfigPanel({
         >
           <TabsList
             variant="line"
+            aria-label="Разделы XKeen"
             data-glass-host={liquidGlass ? '' : undefined}
-            className={cn('relative isolate h-auto! touch-pan-y gap-0 rounded-full bg-transparent p-0', navWidth)}
+            data-keyboard={liquidGlass && navKeyboardFocus !== false ? '' : undefined}
+            className={cn(
+              'relative isolate touch-pan-y gap-0 rounded-full bg-transparent p-0',
+              liquidGlass ? 'h-full!' : 'h-auto!',
+              navWidth
+            )}
             onKeyDownCapture={() => setNavKeyboardFocus(true)}
             onPointerDownCapture={() => setNavKeyboardFocus(false)}
+            onBlurCapture={(event) => {
+              if (liquidGlass && !event.currentTarget.contains(event.relatedTarget)) setNavKeyboardFocus(true)
+            }}
           >
-            {isMobile && liquidGlass && (
-              <Suspense fallback={null}>
-                <GlassLens key={panelNavItems.map((item) => item.value).join('|')} value={currentPanel} />
-              </Suspense>
-            )}
+            {isMobile && liquidGlass && <GlassSelection key={panelNavItems.length} value={currentPanel} collapsed={isNavCollapsed} />}
             {!liquidGlass && (
               <span
                 aria-hidden="true"
@@ -1621,6 +1634,7 @@ export function ConfigPanel({
                   key={value}
                   value={value}
                   disabled={disabled}
+                  data-service={liquidGlass && isStatus ? serviceStatus : undefined}
                   onPointerDown={(event) => {
                     if (!disabled && event.pointerType !== 'touch') pressNavTab(value)
                   }}
@@ -1628,28 +1642,15 @@ export function ConfigPanel({
                     if (!disabled) pressNavTab(value)
                   }}
                   className={cn(
-                    'relative h-auto! min-w-0 flex-col gap-0.75 rounded-full border-0! py-1.5 text-[10px] font-medium tracking-wide text-black! shadow-none! transition-none select-none [-webkit-touch-callout:none] after:hidden focus:outline-none! data-active:border-transparent! data-active:bg-transparent! data-[state=active]:border-transparent! data-[state=active]:bg-transparent! dark:text-white!',
-                    compactNav ? (liquidGlass ? 'flex-none px-5' : 'w-24 flex-none px-2') : 'flex-1 px-0 max-[359px]:text-[9px]',
-                    navKeyboardFocus ? 'focus-visible:ring-ring focus-visible:ring-2' : 'focus:ring-0! focus-visible:ring-0!',
-                    isStatus ? statusTabTone : 'data-active:text-[#0085F5]! dark:data-active:text-[#3399FF]!'
+                    'relative flex-col rounded-full border-0! shadow-none! transition-none select-none [-webkit-touch-callout:none] after:hidden data-active:border-transparent! data-active:bg-transparent! data-[state=active]:border-transparent! data-[state=active]:bg-transparent!',
+                    !liquidGlass && [
+                      'h-auto! min-w-0 gap-0.75 py-1.5 text-[10px] font-medium tracking-wide text-black! focus:outline-none! dark:text-white!',
+                      compactNav ? 'w-24 flex-none px-2' : 'flex-1 px-0 max-[359px]:text-[9px]',
+                      navKeyboardFocus ? 'focus-visible:ring-ring focus-visible:ring-2' : 'focus:ring-0! focus-visible:ring-0!',
+                      isStatus ? statusTabTone : 'data-active:text-[#0085F5]! dark:data-active:text-[#3399FF]!',
+                    ]
                   )}
                 >
-                  {isSelected && liquidGlass && (
-                    <span
-                      aria-hidden="true"
-                      data-glass-highlight=""
-                      className={cn(
-                        'absolute -inset-x-0.75 inset-y-0 rounded-full [[data-glass-moving]_&]:opacity-0',
-                        isStatus
-                          ? isRunning
-                            ? 'bg-emerald-500/20'
-                            : isServicePending
-                              ? 'bg-amber-500/20'
-                              : 'bg-red-500/20'
-                          : 'bg-[#0085F5]/20'
-                      )}
-                    />
-                  )}
                   <span className="relative z-20">
                     <NavIcon className="size-5.5" stroke={isSelected ? 2.2 : 1.8} />
                     {hasUpdate && isStatus && (
