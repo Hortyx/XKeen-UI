@@ -78,6 +78,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '..
 import { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger } from '../ui/popover'
 import type { CodeMirrorRef } from './CodeMirror'
 import { GlassSelection, NavRefraction } from './mobile-nav-glass'
+import { MobileGlassLens } from './MobileGlassLens'
 
 const GuiRouting = lazyLoad(() => import('./xray/GuiRouting'), 'GuiRouting')
 const GuiLog = lazyLoad(() => import('./xray/GuiLog'), 'GuiLog')
@@ -1578,6 +1579,7 @@ export function ConfigPanel({
           inert={isNavCollapsed}
           className={cn(
             'gap-0 transition-opacity ease-out',
+            liquidGlass && 'touch-pan-y [-webkit-tap-highlight-color:transparent]',
             compactNav ? navWidth : 'w-[calc(100vw-3.375rem-2px)] shrink-0',
             isNavCollapsed ? 'opacity-0 duration-100' : 'opacity-100 delay-100 duration-200'
           )}
@@ -1627,11 +1629,18 @@ export function ConfigPanel({
                   value={value}
                   disabled={disabled}
                   data-service={liquidGlass && isStatus ? serviceStatus : undefined}
+                  onMouseDown={(event) => {
+                    // Radix normally selects on mousedown. A glass gesture commits on release.
+                    if (liquidGlass) event.preventDefault()
+                  }}
+                  onClick={(event) => {
+                    if (liquidGlass && event.detail === 0 && !disabled && !isSelected) changePanel(value)
+                  }}
                   onPointerDown={(event) => {
-                    if (!disabled && event.pointerType !== 'touch') pressNavTab(value)
+                    if (!liquidGlass && !disabled && event.pointerType !== 'touch') pressNavTab(value)
                   }}
                   onTouchStart={() => {
-                    if (!disabled) pressNavTab(value)
+                    if (!liquidGlass && !disabled) pressNavTab(value)
                   }}
                   className={cn(
                     'relative flex-col rounded-full border-0! shadow-none! transition-none select-none [-webkit-touch-callout:none] after:hidden data-active:border-transparent! data-active:bg-transparent! data-[state=active]:border-transparent! data-[state=active]:bg-transparent!',
@@ -1659,6 +1668,16 @@ export function ConfigPanel({
           </TabsList>
         </Tabs>
       </div>
+      {liquidGlass && !isNavCollapsed && (
+        <MobileGlassLens
+          key={panelNavItems.map((item) => item.value).join('|')}
+          active={activeNavIndex}
+          onSelect={(index, tap) => {
+            const item = panelNavItems[index]
+            if (item && !item.disabled && (tap || item.value !== currentPanel)) pressNavTab(item.value)
+          }}
+        />
+      )}
     </div>
   )
 

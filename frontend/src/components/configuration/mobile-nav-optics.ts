@@ -122,6 +122,18 @@ export const lightLens = { width: 35.4 / 144, slope: 0.616, falloff: 1.813, reac
 // refraction and colour response, then soften only the selected capsule.
 export const tabBlur = 2.05
 
+// The gesture scales the whole bar about its centre. Both the SVG mask
+// and WebGL buffer use the original CSS pixels, even on a mid-gesture redraw.
+export function unscaledBounds(surface: HTMLElement, element = surface) {
+  const box = element.getBoundingClientRect()
+  const scale = Number(surface.style.scale)
+  if (!scale || scale === 1) return box
+  const bar = element === surface ? box : surface.getBoundingClientRect()
+  const cx = bar.left + bar.width / 2
+  const cy = bar.top + bar.height / 2
+  return new DOMRect(cx + (box.left - cx) / scale, cy + (box.top - cy) / scale, box.width / scale, box.height / scale)
+}
+
 // Only copy the selected columns and a blur margin into the second pass.
 // The viewport may be narrower than the tab while the bar is expanding.
 export function tabSampleBounds(x: number, width: number, scale: number, viewport: number) {

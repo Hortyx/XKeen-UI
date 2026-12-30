@@ -10,6 +10,7 @@ import {
   tabBlur,
   tabSampleBounds,
   trackScroll,
+  unscaledBounds,
 } from './mobile-nav-optics'
 
 // WebKit can't sample HTML in a WebGL shader. Reconstruct only the strip of
@@ -557,7 +558,7 @@ export function mountRefraction(surface: HTMLElement, direct: boolean, updateRim
   const draw = (time: number) => {
     frame = 0
     if (document.hidden || lost) return
-    const bounds = surface.getBoundingClientRect()
+    const bounds = unscaledBounds(surface)
     const height = Math.round(bounds.height)
     if (!height || bounds.width < bounds.height) return
     const nextLight = !document.documentElement.classList.contains('dark')

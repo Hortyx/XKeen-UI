@@ -211,15 +211,11 @@
   transition-duration: 65ms;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .mobile-nav-glass [data-pressed] [data-glass-highlight] {
-    transform: translateX(var(--selection-x)) scale(1.04, 1.07);
-  }
-
-  .mobile-nav-glass [data-dragging] [data-glass-highlight] {
-    transform: translateX(clamp(0px, var(--press-x) - 50%, var(--track-width) - 100%)) scale(1.08, 1.04);
-    transition: none;
-  }
+/* Only one highlight at a time. Keep the resting marker aligned behind
+   the lens so it can take over without a second slide on release. */
+.mobile-nav-glass [data-glass-moving] [data-glass-highlight] {
+  visibility: hidden;
+  transition: none;
 }
 
 .mobile-nav-glass [role='tab'] {

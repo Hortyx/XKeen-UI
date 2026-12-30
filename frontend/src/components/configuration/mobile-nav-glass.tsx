@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef } from 'react'
 
 import { SOLID_GLASS_QUERY, useMobileNavStyle } from '@/lib/mobile-nav-style'
 import './mobile-nav-glass.css'
-import { daylight, lens, lightLens, rimLight, rimProfile, tabBlur } from './mobile-nav-optics'
+import { daylight, lens, lightLens, rimLight, rimProfile, tabBlur, unscaledBounds } from './mobile-nav-optics'
 
 // Combine white transmission and colour recovery in one sRGB transform.
 const tint = [0.213, 0.715, 0.072].flatMap((_, channel, luma) => [
@@ -200,8 +200,8 @@ function alignTabBlur(surface: HTMLElement, active: HTMLElement) {
   const mask = surface.querySelector('feImage[result="tab"]')
   const blur = surface.querySelector('feGaussianBlur[result="soft"]')
   if (!mask || !blur) return
-  const bar = surface.getBoundingClientRect()
-  const tab = active.getBoundingClientRect()
+  const bar = unscaledBounds(surface)
+  const tab = unscaledBounds(surface, active)
   if (!tab.width || !tab.height) {
     mask.setAttribute('width', '0')
     return
@@ -260,56 +260,6 @@ export function GlassSelection({ value, collapsed }: { value: string; collapsed:
     list.querySelectorAll('[role="tab"]').forEach((tab) => observer.observe(tab))
     return () => observer.disconnect()
   }, [value, collapsed])
-
-  useEffect(() => {
-    const list = fill.current?.parentElement
-    if (!list) return
-    let press: { id: number; x: number; left: number; width: number } | undefined
-    const down = (event: PointerEvent) => {
-      if (!event.isPrimary || event.button !== 0 || press) return
-      const tab = event.target instanceof Element && event.target.closest<HTMLElement>('[role="tab"]:enabled')
-      if (!tab) return
-      const { left, top, width } = list.getBoundingClientRect()
-      press = { id: event.pointerId, x: event.clientX, left, width }
-      tab.setPointerCapture(event.pointerId)
-      list.style.setProperty('--track-width', `${width}px`)
-      list.style.setProperty('--press-x', `${event.clientX - left}px`)
-      list.style.setProperty('--press-y', `${event.clientY - top}px`)
-      list.dataset.pressed = ''
-    }
-    const move = (event: PointerEvent) => {
-      if (event.pointerId !== press?.id) return
-      if (Math.abs(event.clientX - press.x) < 5 && !list.hasAttribute('data-dragging')) return
-      list.dataset.dragging = ''
-      list.style.setProperty('--press-x', `${Math.max(0, Math.min(press.width, event.clientX - press.left))}px`)
-    }
-    const end = (event: PointerEvent) => {
-      if (event.pointerId !== press?.id) return
-      const commit = event.type === 'pointerup' && list.hasAttribute('data-dragging')
-      press = undefined
-      delete list.dataset.pressed
-      delete list.dataset.dragging
-      if (commit) {
-        const tab = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[role="tab"]:enabled')
-        if (tab && list.contains(tab)) tab.focus({ preventScroll: true })
-      }
-    }
-    const events = new AbortController()
-    const options = { signal: events.signal, passive: true }
-    list.addEventListener('pointerdown', down, options)
-    list.addEventListener('pointermove', move, options)
-    list.addEventListener('pointerup', end, options)
-    list.addEventListener('pointercancel', end, options)
-    list.addEventListener('lostpointercapture', end, options)
-    return () => {
-      events.abort()
-      delete list.dataset.pressed
-      delete list.dataset.dragging
-      list.style.removeProperty('--track-width')
-      list.style.removeProperty('--press-x')
-      list.style.removeProperty('--press-y')
-    }
-  }, [])
 
   return <span aria-hidden="true" data-glass-highlight="" ref={fill} />
 }
